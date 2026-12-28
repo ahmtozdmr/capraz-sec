@@ -211,6 +211,24 @@ class GeminiAuditTests(unittest.TestCase):
         self.assertIn("src/app.py:99", bad.stdout)
         self.assertIn("src/nope.py:1", bad.stdout)
 
+    def test_checklist_mapping_explicit_and_inferred(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("gemini_audit_mod", self.script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        explicit = mod.checklist_for({"name": "1-custom", "kind": "crypto", "focus": "misc"})
+        self.assertIn("CWE-798", explicit)
+        self.assertIn("Cryptographic Storage", explicit)
+
+        inferred = mod.checklist_for({"name": "2-ssh", "focus": "SSH client TLS and redirects"})
+        self.assertIn("CWE-295", inferred)
+        self.assertIn("CWE-918", inferred)
+
+        none = mod.checklist_for({"name": "9-docs", "focus": "markdown typos"})
+        self.assertEqual(none, "")
+
 
 if __name__ == "__main__":
     unittest.main()
