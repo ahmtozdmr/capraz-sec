@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added compact OWASP ASVS / Cheat Sheet Series / MITRE CWE checklists per area (`crypto`, `auth`, `input`, `network`, `interface`, `exec`, `memory`), selected via optional `areas.json` `"kind"` or inferred from area name/focus. Prompts now ask for `CWE-XXX` IDs and relevant OWASP references.
 - Added `--timeout` (default 900s) so a hung `agy` call stops cleanly and writes `<area>.incomplete.txt`.
 - Added committed secret-file pre-check (`.env`, `*.key`, `*.pem`, `id_rsa`, etc.; `.env.example` allowed, `--allow-secret-files` overrides).
 - Expanded `AGENT_FILES` to exclude `.claude`, `.cursor`, `.cursorrules`, `CLAUDE.md` and `copilot-instructions.md` from the copy.

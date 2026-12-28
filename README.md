@@ -22,6 +22,7 @@ A second model sees things the first one misses. It also reports a lot that is n
 - **The reports stay outside the repository**, in `<repo>-gemini-audit/`, so that open weaknesses are not committed by accident.
 - **It is careful with your quota.** It takes a small Gemini model, at most three areas a run, stops when less than 30 % is left, and enforces a per-call timeout (`--timeout`, default `900` s). The same command goes on later, and the next scan reads only what changed.
 - **Automatic citation check (`--verify`).** Checks every `path:line` reference in `results/<commit>/*.md` against `source/<commit>/` without calling `agy` or spending quota, flagging missing files and out-of-range line numbers.
+- **Standards-backed checklists.** Each area automatically receives a compact checklist mapped from **OWASP ASVS**, **OWASP Cheat Sheet Series**, and **MITRE CWE** (`crypto`, `auth`, `input`, `network`, `interface`, `exec`, `memory`), and findings are asked to include `CWE-XXX` IDs. Override inference with an optional `"kind"` field in `areas.json`.
 
 ## Options
 
