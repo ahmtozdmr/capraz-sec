@@ -2,7 +2,7 @@
 
 **Let a rival AI look for the holes in your code, then check every claim it makes.**
 
-`v0.1.0-beta.1` · [Türkçe](#türkçe)
+`v0.1.0-beta.2` · [Türkçe](#türkçe)
 
 ÇaprazSec (`capraz-sec`) is an agent skill for an independent security audit of a git repository. Gemini reads the code through [Antigravity CLI](https://antigravity.google/docs/cli/reference) (`agy`). Your own agent, for example Claude Code, then opens every reported place in the code, removes the false alarms and gives you a short list in order of priority.
 
@@ -63,8 +63,8 @@ The skill is a single file, [`SKILL.md`](skills/gemini-security-audit/SKILL.md),
 ## State of the beta
 
 - The method comes from a real audit, done with an earlier PowerShell script and the real `agy` on Windows.
-- The Python script has completed its first scan with the real `agy` on Windows: one small area of a Rust project. Choosing the model, reading the quota and saving the report worked, and the repository was unchanged. Gemini reported that it could not list folders and had to guess file names. The script now gives it a list of the files. This has been tested only with a stand-in for `agy`, on Linux.
-- Continuing an interrupted scan, stopping at the quota limit and scanning only what changed have so far been tested **only with a stand-in for `agy`, on Linux**.
+- The Python script has completed a full scan with the real `agy` on Windows: Gemini read `AUDIT-FILES.txt`, completed the report, and the repository was unchanged.
+- Not yet seen with the real `agy`: scanning only what changed, continuing an interrupted scan, and stopping at the quota limit (tested so far only with a stand-in for `agy`, on Linux).
 - Not yet tried: macOS, and Linux with the real `agy`.
 - Whether the quota is read correctly depends on the output of `agy usage`. If it cannot be read, only the limit of three areas a run applies.
 
@@ -81,7 +81,8 @@ An audit by a language model does not replace a professional penetration test. A
 - `--timeout` (varsayılan `900` sn) takılan çağrıları durdurur; `--area <ad>` tek alanı yeniden tarar; `--verify` raporlardaki `dosya:satır` referanslarını kota harcamadan kaynak kopyada doğrular.
 - Siz seçmeden hiçbir düzeltme yapılmaz.
 - Commit edilmiş kaynak kod, kendi hesabınızla Google'ın Gemini hizmetine gönderilir.
-- Bu bir beta sürümüdür. Python betiği gerçek `agy` ile Windows'ta küçük bir bölümü başarıyla taradı. Mock `agy` birim testleri GitHub Actions ile Linux, Windows ve macOS üzerinde çalışır.
+- Bu bir beta sürümüdür (`0.1.0-beta.2`). Windows'ta gerçek `agy` ile Gemini `AUDIT-FILES.txt` dosya listesini okudu, tam tarama tamamlandı ve depo değişmedi.
+- Gerçek `agy` ile henüz görülmedi: yalnızca değişenleri tarama, yarım kalan taramayı sürdürme ve kota sınırında durma. Mock `agy` birim testleri GitHub Actions ile Linux, Windows ve macOS üzerinde çalışır.
 
 Kurmak için `skills/gemini-security-audit` klasörünü `~/.claude/skills/` içine kopyalayın.
 
