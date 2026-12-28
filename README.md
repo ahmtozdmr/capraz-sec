@@ -1,10 +1,10 @@
-# Rival Eyes
+# ÇaprazSec (`capraz-sec`)
 
 **Let a rival AI look for the holes in your code, then check every claim it makes.**
 
 `v0.1.0-beta.1` · [Türkçe](#türkçe)
 
-Rival Eyes is an agent skill for an independent security audit of a git repository. Gemini reads the code through [Antigravity CLI](https://antigravity.google/docs/cli/reference) (`agy`). Your own agent, for example Claude Code, then opens every reported place in the code, removes the false alarms and gives you a short list in order of priority.
+ÇaprazSec (`capraz-sec`) is an agent skill for an independent security audit of a git repository. Gemini reads the code through [Antigravity CLI](https://antigravity.google/docs/cli/reference) (`agy`). Your own agent, for example Claude Code, then opens every reported place in the code, removes the false alarms and gives you a short list in order of priority.
 
 A second model sees things the first one misses. It also reports a lot that is not true, so the check is half of the skill.
 
@@ -49,9 +49,9 @@ You need Python 3.9 or newer, `git`, and Antigravity CLI, signed in.
 Copy the folder [`skills/gemini-security-audit`](skills/gemini-security-audit) into your agent's skills folder. For Claude Code that is `~/.claude/skills/`, or `.claude/skills/` inside one project:
 
 ```sh
-git clone https://github.com/ahmtozdmr/rival-eyes
+git clone https://github.com/ahmtozdmr/capraz-sec
 mkdir -p ~/.claude/skills
-cp -r rival-eyes/skills/gemini-security-audit ~/.claude/skills/
+cp -r capraz-sec/skills/gemini-security-audit ~/.claude/skills/
 ```
 
 Then ask your agent:
@@ -74,7 +74,7 @@ An audit by a language model does not replace a professional penetration test. A
 
 ## Türkçe
 
-Rival Eyes, git deponuz için bağımsız bir güvenlik denetimi yaptıran bir ajan skill'idir. Kodu Antigravity CLI (`agy`) üzerinden Gemini okur. Kendi ajanınız, örneğin Claude Code, her bulguyu kodda tek tek doğrular, yanlış alarmları ayıklar ve size öncelik sırasına konmuş kısa bir rapor sunar.
+ÇaprazSec (`capraz-sec`), git deponuz için bağımsız bir güvenlik denetimi yaptıran bir ajan skill'idir. Kodu Antigravity CLI (`agy`) üzerinden Gemini okur. Kendi ajanınız, örneğin Claude Code, her bulguyu kodda tek tek doğrular, yanlış alarmları ayıklar ve size öncelik sırasına konmuş kısa bir rapor sunar.
 
 - Gemini deponun bir kopyasında çalışır; yazma, komut çalıştırma, URL ve MCP erişimi kapalıdır. Ajan talimat dosyaları (`.agents`, `.claude`, `.cursor`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `copilot-instructions.md`) kopyaya alınmaz.
 - Taramadan önce commit edilmiş dosya adlarında `.env`, `*.key`, `*.pem`, `*.p12`, `*.pfx` ve SSH özel anahtarları aranır; bulunursa tarama durur (`--allow-secret-files` ile bilinçli geçilebilir).
