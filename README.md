@@ -17,9 +17,26 @@ A second model sees things the first one misses. It also reports a lot that is n
 
 ## Safe by design
 
-- **Your repository is not changed.** Gemini gets a copy, and the script's settings for `agy` refuse writing, commands, URLs and MCP. After each run the script compares the repository with its state before.
+- **Your repository is not changed.** Gemini gets a copy, and the script's settings for `agy` refuse writing, commands, URLs and MCP. Agent instruction files (`.agents`, `.claude`, `.cursor`, `.cursorrules`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `copilot-instructions.md`) are excluded from the copy. After each run the script compares the repository with its state before.
+- **Secret-file pre-check.** Before copying anything, the script checks committed file names for `.env`, `.env.*`, `*.key`, `*.pem`, `*.p12`, `*.pfx`, `*.jks`, and SSH private keys (`.env.example`/`.sample`/`.template`/`.dist` are allowed). Use `--allow-secret-files` only after verifying they hold no real secrets.
 - **The reports stay outside the repository**, in `<repo>-gemini-audit/`, so that open weaknesses are not committed by accident.
-- **It is careful with your quota.** It takes a small Gemini model, at most three areas a run, and stops when less than 30 % is left. The same command goes on later, and the next scan reads only what changed.
+- **It is careful with your quota.** It takes a small Gemini model, at most three areas a run, stops when less than 30 % is left, and enforces a per-call timeout (`--timeout`, default `900` s). The same command goes on later, and the next scan reads only what changed.
+- **Automatic citation check (`--verify`).** Checks every `path:line` reference in `results/<commit>/*.md` against `source/<commit>/` without calling `agy` or spending quota, flagging missing files and out-of-range line numbers.
+
+## Options
+
+| Flag | Purpose |
+|------|---------|
+| `--dry-run` | Show the chosen model, remaining quota, and what would be scanned. |
+| `--rev REF` | Scan a specific tag, branch, or commit. |
+| `--area NAME` | Scan only the named area(s) again (repeatable) without editing `state.json`. |
+| `--full` | Re-scan everything from scratch instead of only what changed. |
+| `--model ID` | Use a specific model from `agy models`. |
+| `--max-areas N` | Maximum areas per run (default `3`). |
+| `--min-quota P` | Stop when remaining Gemini quota is below `P` % (default `30`). |
+| `--timeout SEC` | Stop a hung `agy` call after `SEC` seconds (default `900`). |
+| `--allow-secret-files` | Proceed even if committed file names look like secrets. |
+| `--verify` | Verify `path:line` citations in saved reports against the source copy (0 quota). |
 
 > [!IMPORTANT]
 > The committed source code of the scanned repository is sent to Google's Gemini service under your own account. Use it only on code that you may share that way.
@@ -58,10 +75,12 @@ An audit by a language model does not replace a professional penetration test. A
 
 Rival Eyes, git deponuz için bağımsız bir güvenlik denetimi yaptıran bir ajan skill'idir. Kodu Antigravity CLI (`agy`) üzerinden Gemini okur. Kendi ajanınız, örneğin Claude Code, her bulguyu kodda tek tek doğrular, yanlış alarmları ayıklar ve size öncelik sırasına konmuş kısa bir rapor sunar.
 
-- Gemini deponun bir kopyasında çalışır, yazma ve komut çalıştırma izni yoktur.
+- Gemini deponun bir kopyasında çalışır; yazma, komut çalıştırma, URL ve MCP erişimi kapalıdır. Ajan talimat dosyaları (`.agents`, `.claude`, `.cursor`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `copilot-instructions.md`) kopyaya alınmaz.
+- Taramadan önce commit edilmiş dosya adlarında `.env`, `*.key`, `*.pem`, `*.p12`, `*.pfx` ve SSH özel anahtarları aranır; bulunursa tarama durur (`--allow-secret-files` ile bilinçli geçilebilir).
+- `--timeout` (varsayılan `900` sn) takılan çağrıları durdurur; `--area <ad>` tek alanı yeniden tarar; `--verify` raporlardaki `dosya:satır` referanslarını kota harcamadan kaynak kopyada doğrular.
 - Siz seçmeden hiçbir düzeltme yapılmaz.
 - Commit edilmiş kaynak kod, kendi hesabınızla Google'ın Gemini hizmetine gönderilir.
-- Bu bir beta sürümüdür. Python betiği gerçek `agy` ile Windows'ta küçük bir bölümü başarıyla taradı. Yarım kalan taramayı sürdürme, kota sınırında durma ve yalnızca değişenleri tarama şimdilik bir deneme programıyla sınandı.
+- Bu bir beta sürümüdür. Python betiği gerçek `agy` ile Windows'ta küçük bir bölümü başarıyla taradı. Mock `agy` birim testleri GitHub Actions ile Linux, Windows ve macOS üzerinde çalışır.
 
 Kurmak için `skills/gemini-security-audit` klasörünü `~/.claude/skills/` içine kopyalayın.
 
