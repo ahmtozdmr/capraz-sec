@@ -45,7 +45,7 @@ The skill is a single file, [`SKILL.md`](skills/gemini-security-audit/SKILL.md),
 ## State of the beta
 
 - The method comes from a real audit, done with an earlier PowerShell script and the real `agy` on Windows.
-- The Python script has completed its first scan with the real `agy` on Windows: one small area of a Rust project. Choosing the model, reading the quota and saving the report worked, and the repository was unchanged.
+- The Python script has completed its first scan with the real `agy` on Windows: one small area of a Rust project. Choosing the model, reading the quota and saving the report worked, and the repository was unchanged. Gemini reported that it could not list folders and had to guess file names. The script now gives it a list of the files. This has been tested only with a stand-in for `agy`, on Linux.
 - Continuing an interrupted scan, stopping at the quota limit and scanning only what changed have so far been tested **only with a stand-in for `agy`, on Linux**.
 - Not yet tried: macOS, and Linux with the real `agy`.
 - Whether the quota is read correctly depends on the output of `agy usage`. If it cannot be read, only the limit of three areas a run applies.

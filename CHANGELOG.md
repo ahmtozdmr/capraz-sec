@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- README: first scan with the real Antigravity CLI on Windows completed. The script is unchanged.
+- The script gives Gemini a list of the files, those of the area first. In the first real scan Gemini reported that it could not list folders and guessed file names. The refused permissions stay the same.
+- The diff for a scan of only what changed is no longer left in the copy for the next area.
+- README: first scan with the real Antigravity CLI on Windows completed.
 
 ## 0.1.0-beta.1 - 2026-12-28
 
