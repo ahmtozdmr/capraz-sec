@@ -54,6 +54,19 @@ def make_mock_agy(bin_dir: Path, behavior: str = "ok", quota: str = "80%") -> Pa
         if {behavior!r} == "hang":
             time.sleep(10)
             sys.exit(0)
+        if {behavior!r} == "fail_once":
+            flag = Path(os.environ["MOCK_LOG"] + ".failed")
+            if not flag.exists():
+                flag.write_text("1", encoding="utf-8")
+                print("temporary error", file=sys.stderr)
+                sys.exit(1)
+        if {behavior!r} == "split_reply":
+            if "--continue" not in args:
+                print("Checking files first...")
+                sys.exit(0)
+            marker = Path(os.environ["MOCK_LOG"])
+            with marker.open("a", encoding="utf-8") as fh:
+                fh.write("CONTINUED=True\\n")
         if Path("AUDIT-FILES.txt").is_file():
             listing = Path("AUDIT-FILES.txt").read_text(encoding="utf-8")
             marker = Path(os.environ["MOCK_LOG"])
@@ -228,6 +241,99 @@ class GeminiAuditTests(unittest.TestCase):
 
         none = mod.checklist_for({"name": "9-docs", "focus": "markdown typos"})
         self.assertEqual(none, "")
+
+    def test_audit_files_puts_area_files_first(self):
+        res = self.run_audit("--area", "1-app")
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        logged = self.log.read_text(encoding="utf-8")
+        area_pos = logged.index("src/app.py")
+        other_header = logged.index("Other files in the repository")
+        other_pos = logged.index("lib/util.py")
+        self.assertLess(area_pos, other_header)
+        self.assertLess(other_header, other_pos)
+
+    def test_special_character_paths(self):
+        special_dir = self.repo / "src" / "özel klasör"
+        special_dir.mkdir(parents=True)
+        special_file = special_dir / "dosya adı.py"
+        special_file.write_text("x = 1\n", encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-m", "add special path")
+
+        res = self.run_audit("--area", "1-app")
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        logged = self.log.read_text(encoding="utf-8")
+        self.assertIn("dosya adı.py", logged)
+        self.assertLess(logged.index("dosya adı.py"), logged.index("Other files in the repository"))
+
+    def test_resume_after_area_limit_and_error(self):
+        limited = self.run_audit("--max-areas", "1")
+        self.assertNotEqual(limited.returncode, 0)
+        self.assertIn("Limit of 1 areas per run", limited.stderr)
+        self.assertIn("2-lib", limited.stderr)
+
+        failed = self.run_audit(behavior="fail_once")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("did not finish", failed.stderr)
+        self.assertTrue(list((self.work / "results").rglob("2-lib.incomplete.txt")))
+
+        resumed = self.run_audit()
+        self.assertEqual(resumed.returncode, 0, resumed.stderr + resumed.stdout)
+        self.assertIn("1-app: done", resumed.stdout)
+        self.assertIn("2-lib: to scan", resumed.stdout)
+
+    def test_incomplete_answer_continues_with_continue_flag(self):
+        res = self.run_audit("--area", "1-app", behavior="split_reply")
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        self.assertIn("CONTINUED=True", self.log.read_text(encoding="utf-8"))
+        report = next((self.work / "results").rglob("1-app.md")).read_text(encoding="utf-8")
+        self.assertIn("Checking files first...", report)
+        self.assertIn("AUDIT COMPLETE", report)
+
+    def test_pathspec_magic_excludes_paths(self):
+        (self.work / "areas.json").write_text(
+            json.dumps({
+                "project": "TestApp",
+                "areas": [
+                    {"name": "1-only-src", "focus": "src", "paths": ["src/*.py", ":!src/skip.py"]},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        (self.repo / "src" / "skip.py").write_text("skip = True\n", encoding="utf-8")
+        git(self.repo, "add", "src/skip.py")
+        git(self.repo, "commit", "-m", "add skip")
+
+        res = self.run_audit("--area", "1-only-src")
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        logged = self.log.read_text(encoding="utf-8")
+        area_part, other_part = logged.split("Other files in the repository", 1)
+        self.assertIn("src/app.py", area_part)
+        self.assertNotIn("src/skip.py", area_part)
+        self.assertIn("src/skip.py", other_part)
+
+    def test_export_ignore_is_excluded_from_list(self):
+        (self.repo / "hidden.txt").write_text("secret\n", encoding="utf-8")
+        (self.repo / ".gitattributes").write_text("hidden.txt export-ignore\n", encoding="utf-8")
+        git(self.repo, "add", "hidden.txt", ".gitattributes")
+        git(self.repo, "commit", "-m", "add export-ignore")
+
+        res = self.run_audit("--area", "1-app")
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        self.assertNotIn("hidden.txt", self.log.read_text(encoding="utf-8"))
+
+    def test_full_scan_sees_no_old_diff(self):
+        self.assertEqual(self.run_audit().returncode, 0)
+        (self.repo / "src" / "app.py").write_text("line1\nupdated\nline3\n", encoding="utf-8")
+        git(self.repo, "add", "src/app.py")
+        git(self.repo, "commit", "-m", "update app")
+        self.assertEqual(self.run_audit().returncode, 0)
+
+        self.log.unlink(missing_ok=True)
+        res = self.run_audit("--full")
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        logged = self.log.read_text(encoding="utf-8")
+        self.assertNotIn("DIFF_EXISTS=True", logged)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.2 - 2026-12-28
 
 - Added compact OWASP ASVS / Cheat Sheet Series / MITRE CWE checklists per area (`crypto`, `auth`, `input`, `network`, `interface`, `exec`, `memory`), selected via optional `areas.json` `"kind"` or inferred from area name/focus. Prompts now ask for `CWE-XXX` IDs and relevant OWASP references.
 - Added `--timeout` (default 900s) so a hung `agy` call stops cleanly and writes `<area>.incomplete.txt`.
@@ -8,10 +8,10 @@
 - Expanded `AGENT_FILES` to exclude `.claude`, `.cursor`, `.cursorrules`, `CLAUDE.md` and `copilot-instructions.md` from the copy.
 - Added `--area NAME` to rescan selected areas without editing `state.json`.
 - Added `--verify` to check `path:line` citations in saved reports against `source/<commit>/` without spending quota.
-- Added mock-`agy` `unittest` suite (`tests/test_gemini_audit.py`) and GitHub Actions CI across Linux, Windows and macOS.
-- The script gives Gemini a list of the files, those of the area first. In the first real scan Gemini reported that it could not list folders and guessed file names. The refused permissions stay the same.
+- Added mock-`agy` `unittest` suite (`tests/test_gemini_audit.py`) and GitHub Actions CI across Linux, Windows and macOS, including tests for area-first file listing, special-character paths, resuming after limits/errors, and continuing incomplete answers.
+- The script gives Gemini a list of the files (`AUDIT-FILES.txt`), those of the area first. Verified on Windows with the real `agy`: Gemini read the list, completed the full scan, and the repository was unchanged.
 - The diff for a scan of only what changed is no longer left in the copy for the next area.
-- README: first scan with the real Antigravity CLI on Windows completed.
+- Planned for a later release: optional `OSV-Scanner` step for known dependency CVEs (`nuclei-templates` will not be used).
 
 ## 0.1.0-beta.1 - 2026-12-28
 
