@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- README: first scan with the real Antigravity CLI on Windows completed. The script is unchanged.
+
 ## 0.1.0-beta.1 - 2026-12-28
 
 First public beta.

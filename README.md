@@ -45,7 +45,9 @@ The skill is a single file, [`SKILL.md`](skills/gemini-security-audit/SKILL.md),
 ## State of the beta
 
 - The method comes from a real audit, done with an earlier PowerShell script and the real `agy` on Windows.
-- The Python script in this version has so far been tested **only with a stand-in for `agy`, on Linux**. It has not yet run against the real one.
+- The Python script has completed its first scan with the real `agy` on Windows: one small area of a Rust project. Choosing the model, reading the quota and saving the report worked, and the repository was unchanged.
+- Continuing an interrupted scan, stopping at the quota limit and scanning only what changed have so far been tested **only with a stand-in for `agy`, on Linux**.
+- Not yet tried: macOS, and Linux with the real `agy`.
 - Whether the quota is read correctly depends on the output of `agy usage`. If it cannot be read, only the limit of three areas a run applies.
 
 If something does not work, please open an issue with the output of `--dry-run` and your `agy` version. Do not post findings about your own code there.
@@ -59,7 +61,7 @@ Rival Eyes, git deponuz için bağımsız bir güvenlik denetimi yaptıran bir a
 - Gemini deponun bir kopyasında çalışır, yazma ve komut çalıştırma izni yoktur.
 - Siz seçmeden hiçbir düzeltme yapılmaz.
 - Commit edilmiş kaynak kod, kendi hesabınızla Google'ın Gemini hizmetine gönderilir.
-- Bu bir beta sürümüdür. Python betiği şimdiye kadar yalnızca Linux'ta, `agy` yerine geçen bir deneme programıyla sınandı.
+- Bu bir beta sürümüdür. Python betiği gerçek `agy` ile Windows'ta küçük bir bölümü başarıyla taradı. Yarım kalan taramayı sürdürme, kota sınırında durma ve yalnızca değişenleri tarama şimdilik bir deneme programıyla sınandı.
 
 Kurmak için `skills/gemini-security-audit` klasörünü `~/.claude/skills/` içine kopyalayın.
 
