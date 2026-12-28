@@ -62,8 +62,11 @@ python <repo>-gemini-audit/gemini_audit.py --repo <repo>
 
 - It takes the smallest Gemini model, at most three areas a run, and stops when under 30 % of the quota is left. The same command goes on where it stopped.
 - `--rev v1.2.0` scans a tag, branch or commit. Later scans cover only what changed in an area since its last scan.
-- `--full --model ID` scans everything again with a larger model (`agy models`). `--max-areas` and `--min-quota` change the limits.
-- If an area did not finish, read `<area>.incomplete.txt`. Usual causes: not signed in, no quota, unknown model.
+- `--area NAME` scans only the named area(s) again (repeatable) without editing `state.json`.
+- `--full --model ID` scans everything again with a larger model (`agy models`). `--max-areas`, `--min-quota` and `--timeout` change the limits.
+- `--allow-secret-files` continues if the committed tree contains files that look like secrets (`.env`, `*.key`, `*.pem`, etc.). Only use this after checking they hold no real secrets.
+- `--verify` checks `path:line` references in `results/<commit>/*.md` against `source/<commit>/` without calling `agy` or spending quota.
+- If an area did not finish, read `<area>.incomplete.txt`. Usual causes: not signed in, no quota, timeout, unknown model.
 - If it prints that the repository changed, find out what changed before you go on.
 
 The reports are in `<repo>-gemini-audit/results/<commit>/`.
@@ -111,8 +114,16 @@ SETTINGS = {
     "permissions": {"deny": ["write_file(*)", "command(*)", "execute_url(*)",
                              "download_url(*)", "read_url(*)", "mcp(*)"]},
 }
-# Files that give agy orders or hooks. They are left out of the copy.
-AGENT_FILES = {".agents", ".agent", ".gemini", ".antigravity", "AGENTS.md", "GEMINI.md"}
+# Files that give agy or other agents orders or hooks. They are left out of the copy.
+AGENT_FILES = {
+    ".agents", ".agent", ".claude", ".cursor", ".cursorrules",
+    ".gemini", ".antigravity", "AGENTS.md", "CLAUDE.md", "GEMINI.md",
+    "copilot-instructions.md",
+}
+SECRET_NAMES = {".env", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"}
+SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
+SAFE_ENV_EXAMPLES = {".env.example", ".env.sample", ".env.template", ".env.dist"}
+LINE_REF = re.compile(r"(?<![A-Za-z0-9_./\\-])([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?")
 RULES = (
     " Work strictly read-only: use only file viewing and search tools, never write files or run"
     " commands, never create a plan and never ask for approval. Listing folders may be refused:"
@@ -133,9 +144,66 @@ AGAIN = (
 )
 
 
-def run(*cmd, cwd=None):
+def run(*cmd, cwd=None, timeout=None):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", stdin=subprocess.DEVNULL)
+                          errors="replace", stdin=subprocess.DEVNULL, timeout=timeout)
+
+
+def find_secret_files(names):
+    """Return committed paths whose names look like keys, certs or .env files."""
+    hits = []
+    for rel in names:
+        base = rel.rsplit("/", 1)[-1].lower()
+        if base in SAFE_ENV_EXAMPLES:
+            continue
+        if base in SECRET_NAMES or base.startswith(".env.") or base.endswith(SECRET_SUFFIXES):
+            hits.append(rel)
+    return sorted(set(hits))
+
+
+def verify_reports(results, copy):
+    """Check path:line citations in saved markdown reports against the source copy."""
+    if not results.is_dir():
+        print(f"No reports found in {results}")
+        return 1
+    reports = sorted(results.glob("*.md"))
+    if not reports:
+        print(f"No markdown reports found in {results}")
+        return 1
+    line_counts, checked, bad = {}, 0, 0
+    for report in reports:
+        text = report.read_text(encoding="utf-8", errors="replace")
+        seen = set()
+        for match in LINE_REF.finditer(text):
+            rel, start_s, end_s = match.group(1), match.group(2), match.group(3)
+            key = (rel, start_s, end_s)
+            if key in seen:
+                continue
+            seen.add(key)
+            checked += 1
+            target = (copy / rel).resolve()
+            try:
+                target.relative_to(copy.resolve())
+            except ValueError:
+                bad += 1
+                print(f"UNMATCHED {report.name}: {rel}:{start_s} (outside source copy)")
+                continue
+            if not target.is_file():
+                bad += 1
+                print(f"UNMATCHED {report.name}: {rel}:{start_s} (file missing)")
+                continue
+            if target not in line_counts:
+                with target.open("r", encoding="utf-8", errors="replace") as fh:
+                    line_counts[target] = sum(1 for _ in fh)
+            start = int(start_s)
+            end = int(end_s) if end_s else start
+            total = line_counts[target]
+            if start < 1 or end < start or end > total:
+                bad += 1
+                span = f"{start}-{end}" if end_s else str(start)
+                print(f"UNMATCHED {report.name}: {rel}:{span} (file has {total} lines)")
+    print(f"Checked {checked} file:line reference(s) across {len(reports)} report(s); {bad} unmatched.")
+    return 0 if bad == 0 else 2
 
 
 def main():
@@ -144,13 +212,18 @@ def main():
     p.add_argument("--work", help="folder for the copy and the reports (default: <repo>-gemini-audit)")
     p.add_argument("--rev", help="tag, branch or commit (default: the unfinished scan, else HEAD)")
     p.add_argument("--model", help="model id (default: the smallest Gemini model listed)")
+    p.add_argument("--area", action="append", default=[], help="scan only this area name (repeatable)")
     p.add_argument("--max-areas", type=int, default=3)
     p.add_argument("--min-quota", type=float, default=30, help="stop below this percentage left")
+    p.add_argument("--timeout", type=int, default=900, help="seconds allowed per agy call")
     p.add_argument("--full", action="store_true", help="scan everything again, not only changes")
+    p.add_argument("--allow-secret-files", action="store_true",
+                   help="proceed even if committed files look like secrets")
+    p.add_argument("--verify", action="store_true",
+                   help="check file:line references in saved reports against the source copy")
     p.add_argument("--dry-run", action="store_true", help="show model, quota and plan only")
     a = p.parse_args()
 
-    agy = shutil.which("agy") or sys.exit("agy (Antigravity CLI) was not found.")
     found = run("git", "-C", a.repo, "rev-parse", "--show-toplevel")
     if found.returncode:
         sys.exit(f"{a.repo} is not a git repository.")
@@ -159,6 +232,18 @@ def main():
     work = Path(a.work).resolve() if a.work else repo.with_name(repo.name + "-gemini-audit")
     if work == repo or repo in work.parents:
         sys.exit("--work must be outside the repository: the reports describe open weaknesses.")
+
+    state_file = work / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {"target": None, "areas": {}}
+    wanted = a.rev or state["target"] or "HEAD"
+    commit = git("rev-parse", "--verify", "--quiet", wanted + "^{commit}").stdout.strip()
+    if not commit:
+        sys.exit(f"Unknown revision: {wanted}")
+    results, copy = work / "results" / commit[:8], work / "source" / commit[:8]
+    if a.verify:
+        sys.exit(verify_reports(results, copy))
+
+    agy = shutil.which("agy") or sys.exit("agy (Antigravity CLI) was not found.")
     areas_file = work / "areas.json"
     if not areas_file.is_file():
         sys.exit(f"Write {areas_file} first.")
@@ -166,6 +251,22 @@ def main():
     for area in config["areas"]:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", area["name"]) or not area["paths"]:
             sys.exit(f"Area {area['name']!r}: needs a name of letters, digits and -, and paths.")
+    only = set(a.area)
+    known = {area["name"] for area in config["areas"]}
+    unknown = sorted(only - known)
+    if unknown:
+        sys.exit(f"Unknown area(s): {', '.join(unknown)}")
+    selected = [area for area in config["areas"] if not only or area["name"] in only]
+
+    committed = [n for n in git("ls-tree", "-r", "--name-only", "-z", commit).stdout.split("\0") if n]
+    secret_hits = find_secret_files(committed)
+    if secret_hits and not a.allow_secret_files:
+        shown = "\n  ".join(secret_hits[:20])
+        more = f"\n  ... and {len(secret_hits) - 20} more" if len(secret_hits) > 20 else ""
+        sys.exit(
+            f"Refusing to copy committed file(s) that look like secrets:\n  {shown}{more}\n"
+            "Remove them from git or re-run with --allow-secret-files if they are harmless."
+        )
 
     # Without --settings the ban on writing cannot be set, so there is no scan.
     help_run = run(agy, "--help")
@@ -194,21 +295,17 @@ def main():
                 left.append(100 - value if re.search(r"\bused\b", line) else value)
         return min(left, default=None)
 
-    state_file = work / "state.json"
-    state = json.loads(state_file.read_text()) if state_file.is_file() else {"target": None, "areas": {}}
     scanned = state["areas"]
-    save = lambda: a.dry_run or state_file.write_text(json.dumps(state, indent=2))
+    save = lambda: a.dry_run or state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
-    wanted = a.rev or state["target"] or "HEAD"
-    commit = git("rev-parse", "--verify", "--quiet", wanted + "^{commit}").stdout.strip()
-    if not commit:
-        sys.exit(f"Unknown revision: {wanted}")
     if a.full and state.get("full") != commit:
         scanned.clear()  # Once per commit, so that --full can be continued too.
         state["full"] = commit
+    if only:
+        for name in only:
+            scanned.pop(name, None)
     state["target"] = commit
     save()
-    results, copy = work / "results" / commit[:8], work / "source" / commit[:8]
     print(f"commit {commit[:8]}, model {model}, quota left: {quota()} %")
 
     if not a.dry_run and not copy.is_dir():
@@ -239,7 +336,7 @@ def main():
     snapshot = lambda: git("status", "--porcelain").stdout + git("diff", "HEAD").stdout
     before, ran, stop = snapshot(), 0, ""
 
-    for area in config["areas"]:
+    for area in selected:
         name, base = area["name"], scanned.get(area["name"])
         if base == commit:
             print(f"{name}: done")
@@ -280,13 +377,21 @@ def main():
         call = [agy, "--settings", str(settings), "--model", model]
         prompt = (f"You are an independent security auditor. The current directory holds the source of"
                   f" {config['project']}. Audit ONLY this area: {task}{RULES}")
-        answer = run(*call, "-p", prompt, cwd=copy)
-        text = answer.stdout
-        if answer.returncode == 0 and DONE not in text:
-            # Small models often stop after announcing the plan.
-            more = [*call, "--continue", "-p", AGAIN] if text.strip() else [*call, "-p", prompt]
-            answer = run(*more, cwd=copy)
-            text += "\n" + answer.stdout
+        try:
+            answer = run(*call, "-p", prompt, cwd=copy, timeout=a.timeout)
+            text = answer.stdout
+            if answer.returncode == 0 and DONE not in text:
+                # Small models often stop after announcing the plan.
+                more = [*call, "--continue", "-p", AGAIN] if text.strip() else [*call, "-p", prompt]
+                answer = run(*more, cwd=copy, timeout=a.timeout)
+                text += "\n" + answer.stdout
+        except subprocess.TimeoutExpired as exc:
+            out = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+            (results / f"{name}.incomplete.txt").write_text(
+                f"{out}\nTIMEOUT after {a.timeout}s\n", encoding="utf-8"
+            )
+            stop = f"{name} timed out after {a.timeout}s (--timeout)."
+            break
         if DONE not in text:
             (results / f"{name}.incomplete.txt").write_text(text + "\n" + answer.stderr, encoding="utf-8")
             stop = f"{name} did not finish (exit code {answer.returncode}): {answer.stderr.strip()[:500]}"
@@ -298,11 +403,13 @@ def main():
     if a.dry_run:
         return print("Dry run: nothing was scanned.")
     print("Repository unchanged." if snapshot() == before else "WARNING: the repository changed during the scan.")
-    missing = [x["name"] for x in config["areas"] if scanned.get(x["name"]) != commit]
+    missing = [x["name"] for x in selected if scanned.get(x["name"]) != commit]
     if missing:
         sys.exit(f"{stop}\nStill open: {', '.join(missing)}. The same command goes on from here.")
-    state["target"] = None
-    save()
+    if all(scanned.get(x["name"]) == commit for x in config["areas"]):
+        state["target"] = None
+        state.pop("full", None)
+        save()
     print(f"Finished. Reports: {results}")
 
 
