@@ -1,0 +1,68 @@
+# Rival Eyes
+
+**Let a rival AI look for the holes in your code, then check every claim it makes.**
+
+`v0.1.0-beta.1` · [Türkçe](#türkçe)
+
+Rival Eyes is an agent skill for an independent security audit of a git repository. Gemini reads the code through [Antigravity CLI](https://antigravity.google/docs/cli/reference) (`agy`). Your own agent, for example Claude Code, then opens every reported place in the code, removes the false alarms and gives you a short list in order of priority.
+
+A second model sees things the first one misses. It also reports a lot that is not true, so the check is half of the skill.
+
+## What it does
+
+1. Splits the repository into 3 to 8 areas along its trust boundaries.
+2. Lets Gemini audit one area at a time, on a copy of the committed files.
+3. Checks each finding against the code: is it real, who could use it, is there a protection that the report missed?
+4. Reports the real findings by priority, and the rejected ones with the reason. Nothing is fixed before you choose.
+
+## Safe by design
+
+- **Your repository is not changed.** Gemini gets a copy, and the script's settings for `agy` refuse writing, commands, URLs and MCP. After each run the script compares the repository with its state before.
+- **The reports stay outside the repository**, in `<repo>-gemini-audit/`, so that open weaknesses are not committed by accident.
+- **It is careful with your quota.** It takes a small Gemini model, at most three areas a run, and stops when less than 30 % is left. The same command goes on later, and the next scan reads only what changed.
+
+> [!IMPORTANT]
+> The committed source code of the scanned repository is sent to Google's Gemini service under your own account. Use it only on code that you may share that way.
+
+## Install
+
+You need Python 3.9 or newer, `git`, and Antigravity CLI, signed in.
+
+Copy the folder [`skills/gemini-security-audit`](skills/gemini-security-audit) into your agent's skills folder. For Claude Code that is `~/.claude/skills/`, or `.claude/skills/` inside one project:
+
+```sh
+git clone https://github.com/ahmtozdmr/rival-eyes
+mkdir -p ~/.claude/skills
+cp -r rival-eyes/skills/gemini-security-audit ~/.claude/skills/
+```
+
+Then ask your agent:
+
+> Get an independent security audit of this repository from Gemini.
+
+The skill is a single file, [`SKILL.md`](skills/gemini-security-audit/SKILL.md), with the Python script inside. The script needs no packages.
+
+## State of the beta
+
+- The method comes from a real audit, done with an earlier PowerShell script and the real `agy` on Windows.
+- The Python script in this version has so far been tested **only with a stand-in for `agy`, on Linux**. It has not yet run against the real one.
+- Whether the quota is read correctly depends on the output of `agy usage`. If it cannot be read, only the limit of three areas a run applies.
+
+If something does not work, please open an issue with the output of `--dry-run` and your `agy` version. Do not post findings about your own code there.
+
+An audit by a language model does not replace a professional penetration test. A clean report does not mean that the code is secure.
+
+## Türkçe
+
+Rival Eyes, git deponuz için bağımsız bir güvenlik denetimi yaptıran bir ajan skill'idir. Kodu Antigravity CLI (`agy`) üzerinden Gemini okur. Kendi ajanınız, örneğin Claude Code, her bulguyu kodda tek tek doğrular, yanlış alarmları ayıklar ve size öncelik sırasına konmuş kısa bir rapor sunar.
+
+- Gemini deponun bir kopyasında çalışır, yazma ve komut çalıştırma izni yoktur.
+- Siz seçmeden hiçbir düzeltme yapılmaz.
+- Commit edilmiş kaynak kod, kendi hesabınızla Google'ın Gemini hizmetine gönderilir.
+- Bu bir beta sürümüdür. Python betiği şimdiye kadar yalnızca Linux'ta, `agy` yerine geçen bir deneme programıyla sınandı.
+
+Kurmak için `skills/gemini-security-audit` klasörünü `~/.claude/skills/` içine kopyalayın.
+
+## License
+
+[MIT](LICENSE). Not affiliated with Google or Anthropic. Gemini and Antigravity are names of Google, Claude is a name of Anthropic.
